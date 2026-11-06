@@ -243,6 +243,14 @@ que ahorran semanas:
 - **Valida contra el XSD antes de emitir en Maullín.** Cada intento gasta un
   folio de certificación, y el SII los entrega de a pocos.
 
+## Aceptación/reclamo y ampliación optativa de intercambio
+
+El export @ruraldte/engine/sii-reclamo agrega las cinco operaciones SOAP.
+El export @ruraldte/engine/intercambio-extendido agrega capacidades XML y
+validaciones propias. El export ./intercambio conserva su implementación y
+comentarios originales. Ver [guía de los módulos nuevos](engine/INTERCAMBIO.md).
+La conformidad adicional se ejecuta con deno task test:intercambio:conformance.
+
 ## Tests
 
 ```bash
