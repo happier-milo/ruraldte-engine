@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Comunidad Rural SpA
+
 // ============================================================================
 // logo-emisor.mjs — el logo PROPIO del emisor en el membrete (boleta y factura).
 //

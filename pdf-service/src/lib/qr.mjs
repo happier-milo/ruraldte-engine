@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Comunidad Rural SpA
+
 // ============================================================================
 // qr.mjs — un código QR para una dirección corta.
 //
