@@ -255,6 +255,13 @@ export async function generateBoletaElectronicaPdf(input) {
       },
     }
     : null;
+  //
+  // La leyenda del timbre va DEBAJO del código (21-oct-2026), y eso le suma unos
+  // 50 pt de alto a la fila del timbre. Si un nivel no cabe ni sin el
+  // comprobante, se prueba ese mismo nivel con la leyenda AL LADO del código,
+  // como iba antes, antes de apretar más: una boleta cargada no pierde el
+  // gráfico, las tarifas ni una hoja por la leyenda. Una boleta que ya cabía se
+  // dibuja igual que siempre.
   for (let nivel = 0; nivel < NIVEL_SEGUNDA_HOJA; nivel++) {
     const intento = await dibujarBoleta(input, nivel);
     if (!intento.desborda) return { pdf: intento.pdf, xDimMils: intento.xDimMils, nivel };
@@ -262,6 +269,8 @@ export async function generateBoletaElectronicaPdf(input) {
       const sinEl = await dibujarBoleta(sinComprobante, nivel);
       if (!sinEl.desborda) return { pdf: sinEl.pdf, xDimMils: sinEl.xDimMils, nivel };
     }
+    const alLado = await dibujarBoleta(input, nivel, { leyendaAlLado: true });
+    if (!alLado.desborda) return { pdf: alLado.pdf, xDimMils: alLado.xDimMils, nivel };
   }
   const ultimo = await dibujarBoleta(sinComprobante ?? input, NIVEL_SEGUNDA_HOJA);
   return { pdf: ultimo.pdf, xDimMils: ultimo.xDimMils, nivel: NIVEL_SEGUNDA_HOJA };
@@ -303,7 +312,7 @@ const ESPACIADO = [
   { seccion: 7, dato: 11.5, fila: 11.5, sub: 8, trasSub: 11.5, corte: 2, aire: 4 },
 ];
 
-async function dibujarBoleta(input, nivel) {
+async function dibujarBoleta(input, nivel, { leyendaAlLado = false } = {}) {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -866,17 +875,29 @@ async function dibujarBoleta(input, nivel) {
   // ancho del PDF417 para no invadir el recuadro de pago.
   const displayUrl = (input.verifyUrl || DEFAULT_VERIFY_URL).replace(/^https?:\/\//, "");
   const resol = input.resolucion ? `${input.resolucion} — ` : "";
+  // Al lado del código, la leyenda usa el ancho de la columna de la derecha.
+  const anchoLeyenda = leyendaAlLado ? pagoAncho : drawW;
   const verifyLineas = wrapToWidth(
     `${resol}Verifique este documento en ${displayUrl}`,
-    font, 7.5, drawW,
+    font, 7.5, anchoLeyenda,
   );
   const folioLineas = wrapToWidth(
     `Folio ${input.folio} · DTE ${tipoDte} · ${String(input.emisor.razonSocial || "").trim()}`,
-    font, 7, drawW,
+    font, 7, anchoLeyenda,
   );
   const altoCaption = 14 + verifyLineas.length * 10 + 1 + folioLineas.length * 9.5 + 4;
   const altoPago = pagoAlto > 0 ? pagoAlto : 0;
-  const altoTimbre = QZ + drawH + QZ + 6 + altoCaption + aireBajoTimbre;
+  // Los pagos recibidos van arriba del recuadro de pago. Con la leyenda al lado
+  // quedan entre ella y el recuadro, y suman alto a la columna de la derecha.
+  const pagosRecibidos = pagoAlto > 0 && hayPago ? notas.find(esPagoRecibido) : null;
+  const lineasPagosRecibidos = pagosRecibidos
+    ? wrapToWidth(String(pagosRecibidos).slice(0, 118), font, 7.5, pagoAncho)
+    : [];
+  const altoColumnaLeyenda = altoCaption +
+    (pagoAlto > 0 ? 6 + lineasPagosRecibidos.length * 9 + pagoAlto : 0);
+  const altoTimbre = leyendaAlLado
+    ? QZ + Math.max(drawH + QZ, altoColumnaLeyenda) + aireBajoTimbre
+    : QZ + drawH + QZ + 6 + altoCaption + aireBajoTimbre;
   let desborda = afterTotalsY - altoTimbre < reservaPie;
   if (desborda && nivel >= NIVEL_SEGUNDA_HOJA) {
     page = doc.addPage([PAGE_W, PAGE_H]);
@@ -889,30 +910,31 @@ async function dibujarBoleta(input, nivel) {
   });
   page.drawSvgPath(bc.path, { x: tbX, y: tbTop, scale: sc, color: C.black });
 
-  let capY = tbTop - drawH - QZ - 6;
-  text("Timbre Electrónico SII", tbX, capY, 9, bold, C.deepGreen);
+  const capX = leyendaAlLado ? pagoX : tbX;
+  let capY = leyendaAlLado ? tbTop - 4 : tbTop - drawH - QZ - 6;
+  text("Timbre Electrónico SII", capX, capY, 9, bold, C.deepGreen);
   capY -= 14;
   for (const linea of verifyLineas) {
-    text(linea, tbX, capY, 7.5, font, C.gray);
+    text(linea, capX, capY, 7.5, font, C.gray);
     capY -= 10;
   }
   capY -= 1;
   for (const linea of folioLineas) {
-    text(linea, tbX, capY, 7, font, C.gray);
+    text(linea, capX, capY, 7, font, C.gray);
     capY -= 9.5;
   }
-  const capBottom = capY;
+  let capBottom = capY;
   if (pagoAlto > 0) {
-    // Borde inferior alineado con el de la leyenda del timbre.
-    const pagoTop = capBottom + pagoAlto;
+    // Abajo de la leyenda: borde inferior alineado con el de ella. Al lado: el
+    // recuadro va bajo la leyenda, después de los pagos recibidos.
+    const pagoTop = leyendaAlLado
+      ? capY - 6 - lineasPagosRecibidos.length * 9
+      : capBottom + pagoAlto;
     // Pagos recibidos: en el hueco de arriba del recuadro, al lado del timbre.
-    const pagos = hayPago ? notas.find(esPagoRecibido) : null;
-    if (pagos) {
-      const lineasPago = wrapToWidth(String(pagos).slice(0, 118), font, 7.5, pagoAncho);
-      lineasPago.forEach((linea, i) => {
-        text(linea, pagoX, pagoTop + 8 + (lineasPago.length - 1 - i) * 9, 7.5, font, C.grayLabel);
-      });
-    }
+    lineasPagosRecibidos.forEach((linea, i) => {
+      text(linea, pagoX, pagoTop + 8 + (lineasPagosRecibidos.length - 1 - i) * 9, 7.5, font, C.grayLabel);
+    });
+    if (leyendaAlLado) capBottom = pagoTop - pagoAlto;
     roundRect(pagoX, pagoTop, pagoAncho, pagoAlto, 5, { fill: C.cardBg, border: C.cardBorder, borderW: 0.8 });
     let py = pagoTop - PAGO_PAD - 6;
     if (pagoTitulo) {
@@ -939,7 +961,7 @@ async function dibujarBoleta(input, nivel) {
   }
 
   // Punto más bajo de la fila del timbre (incluye la quiet zone inferior).
-  let belowY = capBottom - aireBajoTimbre;
+  let belowY = (leyendaAlLado ? Math.min(capBottom, tbTop - drawH - QZ) : capBottom) - aireBajoTimbre;
 
   // La nota al pie ya no exige diagonal: con watermark cae al default de demo;
   // sin watermark se renderiza sola (branding de tenants white-label).
