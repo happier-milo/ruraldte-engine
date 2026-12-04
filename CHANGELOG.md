@@ -3,40 +3,38 @@
 Formato [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) ·
 Versionado [SemVer](https://semver.org/lang/es/).
 
-## [Unreleased] — 2026-11-06
+## [0.7.0] — 2026-12-04
+
+Aportes de @vbastianpc (mysoftchile/ruraldte-engine).
 
 ### Añadido
-- Export independiente ./sii-reclamo: cinco métodos SOAP con destinos cert/prod,
+- Export independiente `./sii-reclamo`: cinco métodos SOAP con destinos cert/prod,
   transporte inyectable, timeout y cancelación propios, sin reintentos de escritura.
-- Export optativo ./intercambio-extendido: parser sin pérdida numérica,
-  recepción de múltiples envíos y campos adicionales, sin sustituir ./intercambio.
-- Pruebas explícitas offline de compatibilidad y conformidad XSD, con verificación
-  independiente de todas las firmas. Copias oficiales del contrato SII incluidas en el paquete con su procedencia.
+- Export optativo `./intercambio-extendido`: parser sin pérdida numérica,
+  recepción de múltiples envíos y campos adicionales, sin sustituir `./intercambio`.
+  Las restricciones del XSD revisado para tipo 43 pertenecen exclusivamente a este
+  módulo; no se retira su serialización del módulo histórico ni su emisión DTE.
+- Export `./sii-rcv`: `exportRcvCsv` descarga el CSV del Registro de Compras y
+  Ventas (resumen o detalle) con clave o certificado, en una sesión propia que se
+  cierra al terminar. Solo producción. Detalle en `engine/RCV.md`.
+- `getLegacyDteStatus` en `./sii-legacy`: consulta el estado de un documento por
+  folio (SOAP QueryEstDte) y conserva el código individual del SII.
+- Boletas: indicador neto 2 para 39, indicador de detalle 1/2 excluyente con
+  `exento`, comuna del receptor, monto no facturable y total del período.
+- Monto explícito de detalle sin perder precio/cantidad ni su precisión; rama
+  heredada compatible. No calcula impuestos ni concilia totales.
+- Pruebas offline de compatibilidad y conformidad XSD, con verificación
+  independiente de todas las firmas, y pruebas sintéticas de firma/TED y
+  EnvioBOLETA contra el XSD oficial. Copias oficiales del contrato SII incluidas
+  en el paquete con su procedencia.
 
 ### Corregido
 - El firmador compartido selecciona el SignedInfo recién insertado cuando hay
   firmas interiores. Corrige firmas exteriores de SetRecibos/AEC; no cambia
   validaciones, tipos ni defaults de los builders originales.
-- Ruta XSD de la prueba AEC convertida con fileURLToPath para Windows.
+- Ruta XSD de la prueba AEC convertida con `fileURLToPath` para Windows.
 
-Las restricciones del XSD revisado para tipo 43 pertenecen exclusivamente al
-módulo extendido. No se retira su serialización del módulo histórico ni su
-emisión DTE. Sin validación real SII ni publicación de una versión nueva.
-
-## [0.6.0]
-
-## [Unreleased] — 2026-10-19
-
-### Añadido
-- Boletas: indicador neto 2 para 39, indicador de detalle 1/2 excluyente con
-  `exento`, comuna del receptor, monto no facturable y total del período.
-- Monto explícito de detalle sin perder precio/cantidad ni su precisión; rama
-  heredada compatible. No calcula impuestos ni concilia totales.
-- Pruebas sintéticas de firma/TED y EnvioBOLETA contra XSD oficial. Validación
-  XSD local opcional mediante Python/lxml y rutas Windows corregidas.
-
-La revisión se identifica por su SHA; el manifest 0.5.0 no prueba cobertura de
-estas capacidades. Sin habilitar indicador 6 ni descuentos de línea.
+Sin habilitar indicador 6 ni descuentos de línea.
 
 ## [0.6.2] — 2026-10-10
 
